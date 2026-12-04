@@ -199,6 +199,12 @@ function input_for($key, $f, $value, $error)
                 . ' data-year-picker data-min="1950" data-max="' . date('Y') . '" value="' . h($value) . '">'
                 . '<i class="fa fa-calendar" aria-hidden="true"></i></span>';
             break;
+        case 'bank': // type to search the list; a bank not in it can still be typed
+            $in = '<input type="text"' . $attr . ' maxlength="120" list="bank-list" autocomplete="off" placeholder="Type to search, e.g. State Bank of India" value="' . h($value) . '">'
+                . '<datalist id="bank-list">';
+            foreach (emp_banks() as $b) $in .= '<option value="' . h($b) . '">';
+            $in .= '</datalist>';
+            break;
         case 'email': $in = '<input type="email"' . $attr . ' maxlength="120" value="' . h($value) . '" autocomplete="email">'; break;
         case 'mobile': $in = '<input type="tel"' . $attr . ' maxlength="16" value="' . h($value) . '">'; break;
         default: $in = '<input type="text"' . $attr . ' maxlength="120" value="' . h($value) . '"' . (isset($hint[$f[1]]) ? $hint[$f[1]] : '') . '>';
