@@ -1,5 +1,6 @@
 <?php
-require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/store.php';
 require_once __DIR__ . '/includes/mailer.php';
 session_start();
 
@@ -19,8 +20,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (mb_strlen($old['message']) < 10 || mb_strlen($old['message']) > 3000) $errors[] = 'Message should be 10–3000 characters.';
 
     if (!$errors) {
-        $entry = ['service' => $services[$old['service']], 'ip' => $_SERVER['REMOTE_ADDR'] ?? ''] + $old;
-        if (save_entry('enquiries', $entry)) {
+        $entry = ['service' => $services[$old['service']]] + $old;
+        // Saved for admin (Messages); company goes into the subject so the admin table shows it.
+        $msg = ['name' => $old['name'], 'email' => $old['email'], 'phone' => $old['phone'],
+                'subject' => $entry['service'] . ($old['company'] !== '' ? ' (' . $old['company'] . ')' : ''), 'message' => $old['message'],
+                'id' => new_id(), 'created' => time(), 'status' => 'new'];
+        try { store('messages', function ($d) use ($msg) { array_unshift($d, $msg); return $d; }); $saved = true; }
+        catch (RuntimeException $ex) { error_log('OctaPower contact: ' . $ex->getMessage()); $saved = false; }
+        if ($saved) {
+            $_SESSION['last_post'] = time();
             header('Location: /contact?sent=1#form', true, 303);
             if (function_exists('fastcgi_finish_request')) fastcgi_finish_request(); // visitor sees the thank-you page before mail goes out
             notify_submission('enquiry', $entry);

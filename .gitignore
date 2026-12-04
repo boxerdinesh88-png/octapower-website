@@ -3,3 +3,4 @@ data/*
 !data/.htaccess
 # Database + admin passwords (server only)
 includes/secrets.php
+uploads/blog/*

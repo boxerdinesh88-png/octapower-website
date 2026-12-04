@@ -1,68 +1,53 @@
 <?php
-// Form storage: MySQL when includes/secrets.php is filled in, otherwise CSV files in data/.
+// One-time move of the old forms (MySQL tables + CSV fallback + data/cv) into the admin's data files.
+// Runs from admin/index.php until it succeeds once; afterwards data/config.json has legacy_imported set.
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/store.php';
 
-const TABLES = [
-    'enquiries'    => ['name', 'email', 'phone', 'company', 'service', 'message', 'ip'],
-    'applications' => ['name', 'email', 'phone', 'position', 'experience', 'city', 'message', 'cv_file', 'ip'],
-];
-
-function db(): ?PDO {
-    static $pdo = false;
-    if ($pdo !== false) return $pdo;
-    $pdo = null;
+function legacy_db(): ?PDO {
     if (!defined('DB_HOST') || DB_HOST === '') return null;
-    try {
-        $pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_TIMEOUT => 5,
-        ]);
-        // Tables create themselves on first use, so nothing has to be run in phpMyAdmin.
-        foreach (TABLES as $t => $cols) {
-            $defs = array_map(fn($c) => in_array($c, ['message'], true) ? "`$c` TEXT" : "`$c` VARCHAR(255) NOT NULL DEFAULT ''", $cols);
-            $pdo->exec("CREATE TABLE IF NOT EXISTS `$t` (id INT AUTO_INCREMENT PRIMARY KEY, created_at DATETIME NOT NULL, " . implode(', ', $defs) . ") CHARACTER SET utf8mb4");
-        }
-    } catch (PDOException $e) {
-        error_log('OctaPower DB: ' . $e->getMessage());
-        $pdo = null;
-    }
-    return $pdo;
+    return new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_TIMEOUT => 5]);
 }
 
-// Save one form entry. Falls back to CSV if the database is down, so no enquiry is lost.
-function save_entry(string $table, array $row): bool {
-    $row = ['created_at' => date('Y-m-d H:i:s')] + array_intersect_key($row, array_flip(TABLES[$table]));
-    $ok = false;
-    if ($pdo = db()) {
-        try {
-            $cols = array_keys($row);
-            $pdo->prepare("INSERT INTO `$table` (`" . implode('`,`', $cols) . '`) VALUES (' . rtrim(str_repeat('?,', count($cols)), ',') . ')')
-                ->execute(array_values($row));
-            $ok = true;
-        } catch (PDOException $e) {
-            error_log('OctaPower DB insert: ' . $e->getMessage());
-        }
-    }
-    if (!$ok) $ok = csv_append(__DIR__ . "/../data/$table.csv", array_keys($row), array_values($row));
-    if ($ok) $_SESSION['last_post'] = time();
-    return $ok;
-}
-
-// Newest first: database rows plus any CSV fallback rows.
-function load_entries(string $table, int $limit = 500): array {
+function legacy_rows(?PDO $pdo, string $table): array {
     $rows = [];
-    if ($pdo = db()) {
-        $rows = $pdo->query("SELECT * FROM `$table` ORDER BY id DESC LIMIT " . (int)$limit)->fetchAll();
+    if ($pdo) {
+        try { $rows = $pdo->query("SELECT * FROM `$table` ORDER BY id")->fetchAll(); }
+        catch (PDOException $e) { if ($e->getCode() !== '42S02') throw $e; } // table never created = nothing to move
     }
-    $file = __DIR__ . "/../data/$table.csv";
+    $file = DATA_DIR . "/$table.csv";
     if (is_file($file) && ($fh = fopen($file, 'r'))) {
         $head = fgetcsv($fh);
-        while ($head && ($r = fgetcsv($fh)) !== false) {
-            if (count($r) === count($head)) $rows[] = array_combine($head, $r) + ['id' => 'file'];
-        }
+        while ($head && ($r = fgetcsv($fh)) !== false) if (count($r) === count($head)) $rows[] = array_combine($head, $r);
         fclose($fh);
     }
-    usort($rows, fn($a, $b) => strcmp($b['created_at'], $a['created_at']));
-    return array_slice($rows, 0, $limit);
+    return $rows;
+}
+
+/** True once everything is copied. Throws (and is retried on the next admin visit) if the database cannot be read. */
+function import_legacy_entries(): bool {
+    $pdo = legacy_db();
+    $msgs = $apps = [];
+    foreach (legacy_rows($pdo, 'enquiries') as $r) {
+        $msgs[] = ['name' => $r['name'], 'email' => $r['email'], 'phone' => $r['phone'],
+                   'subject' => trim($r['service'] . ($r['company'] !== '' ? ' (' . $r['company'] . ')' : '')),
+                   'message' => (string)$r['message'], 'id' => new_id(), 'created' => strtotime($r['created_at']), 'status' => 'new'];
+    }
+    foreach (legacy_rows($pdo, 'applications') as $r) {
+        $cv = DATA_DIR . '/cv/' . basename((string)$r['cv_file']);
+        $type = is_file($cv) ? resume_type($cv) : '';
+        if (!$type) continue; // an application without its CV file cannot be opened in the admin
+        if (!is_dir(RESUME_DIR)) mkdir(RESUME_DIR, 0755, true);
+        $stored = new_id() . '.' . $type;
+        if (!copy($cv, RESUME_DIR . '/' . $stored)) continue;
+        $apps[] = ['name' => $r['name'], 'email' => $r['email'], 'phone' => $r['phone'], 'position' => $r['position'],
+                   'experience' => $r['experience'], 'location' => $r['city'], 'message' => (string)$r['message'],
+                   'id' => new_id(), 'file' => $stored, 'file_name' => preg_replace('/[^A-Za-z0-9._-]+/', '_', $r['name']) . '-CV.' . $type,
+                   'created' => strtotime($r['created_at']), 'status' => 'new'];
+    }
+    $byDate = fn($a, $b) => $b['created'] - $a['created'];
+    if ($msgs) store('messages', function ($d) use ($msgs, $byDate) { $d = array_merge($d, $msgs); usort($d, $byDate); return $d; });
+    if ($apps) store('applications', function ($d) use ($apps, $byDate) { $d = array_merge($d, $apps); usort($d, $byDate); return $d; });
+    return true;
 }

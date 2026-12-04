@@ -17,6 +17,7 @@
     <div>
       <h3>Company</h3>
       <?php foreach (NAV as $href => $label): ?><a href="<?= $href ?>"><?= $label ?></a><?php endforeach; ?>
+      <a href="/employee/">Employee Login</a>
     </div>
     <div>
       <h3>Services</h3>

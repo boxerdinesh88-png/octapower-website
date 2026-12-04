@@ -3,4 +3,5 @@ Allow: /
 Disallow: /data/
 Disallow: /includes/
 Disallow: /admin
+Disallow: /employee
 Sitemap: https://octapower.in/sitemap.xml

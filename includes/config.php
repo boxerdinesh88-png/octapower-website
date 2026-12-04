@@ -19,6 +19,7 @@ const NAV = [
     '/services'  => 'Services',
     '/projects'  => 'Projects',
     '/industries'=> 'Industries',
+    '/blog'      => 'Blog',
     '/careers'   => 'Careers',
     '/contact'   => 'Contact',
 ];

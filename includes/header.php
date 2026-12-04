@@ -3,7 +3,7 @@ require_once __DIR__ . '/config.php';
 $title = isset($title) ? "$title | " . SITE_NAME : SITE_NAME . ' | Infrastructure & EPC Contractor in Ghaziabad, India';
 $desc  = $desc ?? 'OctaPower is an infrastructure and EPC contractor in Ghaziabad (Delhi NCR) for civil, mechanical and electrical works: substations, transmission lines, solar plants and O&M across India.';
 $path  = current_path();
-$canon = SITE_URL . ($path === '/' ? '/' : $path);
+$canon = $canon ?? SITE_URL . ($path === '/' ? '/' : $path);
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 ?><!DOCTYPE html>
@@ -19,7 +19,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <meta property="og:title" content="<?= e($title) ?>">
 <meta property="og:description" content="<?= e($desc) ?>">
 <meta property="og:url" content="<?= e($canon) ?>">
-<meta property="og:image" content="<?= SITE_URL ?>/assets/img/logo.webp">
+<meta property="og:image" content="<?= e($ogImage ?? SITE_URL . '/assets/img/logo.webp') ?>">
 <?php if ($path === '/'): ?>
 <script type="application/ld+json"><?= json_encode([
   '@context' => 'https://schema.org',
@@ -39,7 +39,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <link rel="icon" type="image/png" href="/assets/img/favicon.png">
 <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <link rel="preload" href="/assets/img/mark-sm.webp" as="image">
-<link rel="stylesheet" href="/assets/css/style.css?v=4">
+<link rel="stylesheet" href="/assets/css/style.css?v=5">
 <script>document.documentElement.classList.add("js")</script>
 <script defer src="/assets/js/main.js?v=3"></script>
 </head>
@@ -57,6 +57,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
       <?php foreach (NAV as $href => $label): if ($href === '/contact') continue; ?>
         <a href="<?= $href ?>"<?= $path === $href ? ' aria-current="page"' : '' ?>><?= $label ?></a>
       <?php endforeach; ?>
+      <a href="/employee/" class="nav-login"><?= icon('users') ?>Employee Login</a>
       <a href="/contact" class="btn btn-sm"<?= $path === '/contact' ? ' aria-current="page"' : '' ?>>Get a Quote</a>
     </nav>
   </div>
