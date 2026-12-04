@@ -28,6 +28,8 @@ function emp_sections()
             'spouse_name' => array('Spouse Name (if applicable)', 'text', 0),
             'nationality' => array('Nationality', 'text', 1),
             'blood_group' => array('Blood Group', 'select', 0, array('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')),
+            'category' => array('Category', 'select', 1, array('General', 'OBC', 'SC', 'ST', 'EWS')),
+            'pwd' => array('Person with Disability (PwD)', 'select', 1, $yn),
             'id_mark' => array('Identification Mark (Visible)', 'text', 0),
         )),
         'B' => array('Contact Details', array(
