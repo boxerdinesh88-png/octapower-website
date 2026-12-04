@@ -441,6 +441,19 @@ function emp_requests_from_post()
     return array_values($out);
 }
 
+/** For the login message: [always-required document names, extra ones asked from this person, note]. */
+function emp_login_checklist(array $reqs, $note = '')
+{
+    $types = emp_doc_types();
+    $always = array(); $extra = array();
+    foreach ($types as $t) if (!empty($t[1]) && empty($t[2])) $always[] = $t[0];
+    foreach ($reqs as $r) {
+        $name = $r['type'] === 'other' ? $r['label'] : (isset($types[$r['type']]) ? $types[$r['type']][0] : '');
+        if ($name !== '' && !in_array($name, $always, true)) $extra[] = $name;
+    }
+    return array($always, $extra, (string)$note);
+}
+
 /** Adds requests to a record, skipping a checklist document that is already being asked for. */
 function emp_merge_requests($e, $reqs)
 {

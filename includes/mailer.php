@@ -76,25 +76,35 @@ function notify_submission(string $kind, array $f): void {
 
 // ---------- New employee login: the same details go by email and, from the admin, by WhatsApp ----------
 
-function employee_login_text(string $name, string $user, string $pass): string {
-    return "Hello $name,\n\nWelcome to " . SITE_NAME . "! Your employee login is ready.\n\n"
+/** $todo = emp_login_checklist(): [always-required documents, extra documents for this person, HR note]. */
+function employee_login_text(string $name, string $user, string $pass, array $todo = array()): string {
+    list($always, $extra, $note) = $todo + array(array(), array(), '');
+    $t = "Hello $name,\n\nWelcome to " . SITE_NAME . "! Your employee login is ready.\n\n"
         . "Website: " . SITE_URL . "/employee/\nUsername: $user\nPassword: $pass\n\n"
-        . "Please sign in, fill your Personnel Information (master) form and upload your documents.\n"
-        . "Keep this password private. If you lose it, ask HR for a new one.\n\nRegards,\nHR Team, " . SITE_NAME;
+        . "What you need to do:\n1. Sign in and fill your Personnel Information (master) form.\n2. Upload these documents:\n";
+    foreach ($always as $d) $t .= "- $d\n";
+    if ($extra) {
+        $t .= "\nAlso required from you:\n";
+        foreach ($extra as $d) $t .= "- $d\n";
+    }
+    if ($note !== '') $t .= "\nNote from HR: $note\n";
+    return $t . "\nKeep this password private. If you lose it, ask HR for a new one.\n\nRegards,\nHR Team, " . SITE_NAME;
 }
 
 /** WhatsApp link with the login details typed in; opens the chat with $mobile, or lets the sender pick a contact. */
-function employee_login_whatsapp(string $name, string $user, string $pass, string $mobile = ''): string {
+function employee_login_whatsapp(string $name, string $user, string $pass, string $mobile = '', array $todo = array()): string {
     $d = preg_replace('/\D/', '', $mobile);
     if (strlen($d) === 11 && $d[0] === '0') $d = substr($d, 1);
     if (strlen($d) === 10) $d = '91' . $d; // Indian mobile without country code
-    return 'https://wa.me/' . (strlen($d) >= 11 && strlen($d) <= 15 ? $d : '') . '?text=' . rawurlencode(employee_login_text($name, $user, $pass));
+    return 'https://wa.me/' . (strlen($d) >= 11 && strlen($d) <= 15 ? $d : '') . '?text=' . rawurlencode(employee_login_text($name, $user, $pass, $todo));
 }
 
-function send_employee_login(string $email, string $name, string $user, string $pass): bool {
+function send_employee_login(string $email, string $name, string $user, string $pass, array $todo = array()): bool {
+    list($always, $extra, $note) = $todo + array(array(), array(), '');
     $x = fn($s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
     $url = SITE_URL . '/employee/';
-    $row = fn($label, $value) => '<tr><td style="padding:12px 16px;border-bottom:1px solid #eee;color:#5d646e;font-size:13px;width:110px">' . $label
+    $list = fn($items) => '<ul style="margin:0;padding-left:22px">' . implode('', array_map(fn($i) => '<li style="margin:2px 0">' . $x($i) . '</li>', $items)) . '</ul>';
+    $row =fn($label, $value) => '<tr><td style="padding:12px 16px;border-bottom:1px solid #eee;color:#5d646e;font-size:13px;width:110px">' . $label
         . '</td><td style="padding:12px 16px;border-bottom:1px solid #eee;font-size:16px;font-weight:700;color:#16181d;font-family:Consolas,Menlo,monospace">' . $value . '</td></tr>';
     $html = '<!DOCTYPE html><html><body style="margin:0;background:#f3f4f6;font-family:Segoe UI,Roboto,Arial,sans-serif">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:24px 12px"><tr><td align="center">'
@@ -108,10 +118,15 @@ function send_employee_login(string $email, string $name, string $user, string $
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eee;border-radius:10px;border-collapse:separate;overflow:hidden">'
         . $row('Website', '<a href="' . $url . '" style="color:#ff5a00;text-decoration:none">' . $x($url) . '</a>') . $row('Username', $x($user)) . $row('Password', $x($pass))
         . '</table>'
+        . '<h2 style="margin:26px 0 8px;font-size:16px;color:#16181d">What you need to do</h2>'
+        . '<p style="margin:0 0 6px"><b>1.</b> Sign in and fill your <b>Personnel Information (master) form</b>.</p>'
+        . '<p style="margin:0 0 6px"><b>2.</b> Upload these documents:</p>' . $list($always)
+        . ($extra ? '<p style="margin:14px 0 6px;color:#e3300b;font-weight:700">Also required from you:</p>' . $list($extra) : '')
+        . ($note !== '' ? '<p style="margin:14px 0 0;padding:12px 14px;background:#fff6ee;border-left:4px solid #ff5a00;border-radius:6px"><b>Note from HR:</b> ' . $x($note) . '</p>' : '')
         . '<p style="text-align:center;margin:26px 0"><a href="' . $url . '" style="display:inline-block;background:#ff5a00;color:#fff;text-decoration:none;font-weight:700;padding:13px 30px;border-radius:999px">Sign in now</a></p>'
         . '<p style="margin:0 0 8px;font-size:13px;color:#5d646e">Keep this password private. If you lose it, ask HR for a new one. Your details and documents are encrypted and visible only to ' . SITE_NAME . ' HR.</p>'
         . '</td></tr><tr><td style="padding:18px 28px 26px;border-top:1px solid #eee;font-size:12.5px;color:#5d646e">HR Team, ' . SITE_NAME . ' · '
         . '<a href="tel:' . preg_replace('/\s+/', '', PHONE) . '" style="color:#5d646e">' . PHONE . '</a> · <a href="mailto:' . EMAIL . '" style="color:#5d646e">' . EMAIL . '</a></td></tr>'
         . '</table></td></tr></table></body></html>';
-    return send_mail($email, 'Your ' . SITE_NAME . ' employee login', employee_login_text($name, $user, $pass), EMAIL, $html);
+    return send_mail($email, 'Your ' . SITE_NAME . ' employee login', employee_login_text($name, $user, $pass, $todo), EMAIL, $html);
 }

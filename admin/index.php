@@ -360,9 +360,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 return $d;
             });
             if ($dupe) { $_SESSION['form'] = $new + $send; go('employees', 'That username is already taken.', 'err'); }
-            $mailed = $send['email'] !== '' && send_employee_login($send['email'], $new['name'], $new['username'], $pass);
+            $todo = emp_login_checklist($reqs, field('req_note', 300)); // form + documents, listed in the email and WhatsApp
+            $mailed = $send['email'] !== '' && send_employee_login($send['email'], $new['name'], $new['username'], $pass, $todo);
             // shown once (with the WhatsApp button), then forgotten
-            $_SESSION['new_login'] = array($new['name'], $new['username'], $pass, $send['mobile'], $send['email'], $mailed);
+            $_SESSION['new_login'] = array($new['name'], $new['username'], $pass, $send['mobile'], $send['email'], $mailed, $todo);
             go('employees', 'Login created for ' . $new['name'] . ($reqs ? ', with ' . count($reqs) . ' document' . (count($reqs) > 1 ? 's' : '') . ' requested' : '') . '.'
                 . ($send['email'] === '' ? '' : ($mailed ? ' Login details emailed to ' . $send['email'] . '.' : ' The email to ' . $send['email'] . ' could not be sent; use WhatsApp or copy the details below.')),
                $send['email'] !== '' && !$mailed ? 'err' : 'ok');
@@ -1049,7 +1050,7 @@ function action_button($action, $id, $label, $class, $confirm = '', $extra = '')
                     <div><span>Password</span><b><?= h($nl[2]) ?></b></div>
                 </div>
                 <div class="send-login">
-                    <a class="btn btn-wa" href="<?= h(employee_login_whatsapp($nl[0], $nl[1], $nl[2], isset($nl[3]) ? $nl[3] : '')) ?>" target="_blank" rel="noopener"><i class="fa fa-whatsapp"></i> Send on WhatsApp<?= !empty($nl[3]) ? ' to ' . h($nl[3]) : '' ?></a>
+                    <a class="btn btn-wa" href="<?= h(employee_login_whatsapp($nl[0], $nl[1], $nl[2], isset($nl[3]) ? $nl[3] : '', isset($nl[6]) ? $nl[6] : array())) ?>" target="_blank" rel="noopener"><i class="fa fa-whatsapp"></i> Send on WhatsApp<?= !empty($nl[3]) ? ' to ' . h($nl[3]) : '' ?></a>
                     <?php if (!empty($nl[4])): ?><span class="<?= !empty($nl[5]) ? 'sent-ok' : 'sent-err' ?>"><i class="fa <?= !empty($nl[5]) ? 'fa-check-circle' : 'fa-exclamation-circle' ?>"></i> <?= !empty($nl[5]) ? 'Emailed to ' : 'Email not sent to ' ?><?= h($nl[4]) ?></span><?php endif; ?>
                 </div>
                 <p class="hint">Send these to the employee privately. The password is not shown again (you can set a new one on their page).</p>
@@ -1077,7 +1078,7 @@ function action_button($action, $id, $label, $class, $confirm = '', $extra = '')
                     </div>
                     <details class="ask-docs">
                         <summary><i class="fa fa-check-square-o"></i> Ask this person for extra documents <span class="muted">(optional)</span></summary>
-                        <p class="hint">Documents marked "always required" are asked from everyone. Tick anything else you need from this person.</p>
+                        <p class="hint">Documents marked "always required" are asked from everyone. Tick anything else you need from this person. The login email and WhatsApp message list both, with your note.</p>
                         <?= doc_ticks(emp_doc_types(), array()) ?>
                         <label>Note for the employee <span class="muted">(optional)</span><input name="req_note" maxlength="300"></label>
                     </details>
