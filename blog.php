@@ -10,17 +10,6 @@ if (isset($_GET['p'])) {
     if (!$post) http_response_code(404);
 }
 
-function blog_card(array $p, bool $featured = false): string {
-    $url = '/blog?p=' . rawurlencode($p['slug']);
-    $img = $p['image'] !== '' ? '/' . $p['image'] : '/assets/img/photos/team-sm.webp';
-    return '<a href="' . h($url) . '" class="card card-img blog-card' . ($featured ? ' is-featured' : '') . '">'
-        . '<div class="proj-img"><img src="' . h($img) . '" alt="' . h($p['title']) . '" loading="lazy">'
-        . '<span class="blog-date"><b>' . date('d', $p['created']) . '</b>' . date('M Y', $p['created']) . '</span></div>'
-        . '<div class="card-body"><small class="blog-meta">' . ($featured ? '<span class="blog-tag">Latest</span>' : '') . reading_time($p['body']) . ' min read</small>'
-        . '<h3>' . h($p['title']) . '</h3><p>' . h(post_summary($p, $featured ? 260 : 150)) . '</p>'
-        . '<span class="more">Read article ' . icon('arrow') . '</span></div></a>';
-}
-
 /** Up to $n other posts, most shared title/summary words first, then newest. */
 function related_posts(array $post, array $posts, int $n = 3): array {
     $stop = ['with', 'from', 'that', 'this', 'your', 'have', 'what', 'about', 'into', 'their', 'octapower', 'more', 'over'];

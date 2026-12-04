@@ -130,6 +130,18 @@ function post_summary($p, $len = 150)
 
 function reading_time($body) { return max(1, (int)round(str_word_count(strip_tags($body)) / 200)); }
 
+/** Post card for /blog and the home page (needs config.php for icon()). */
+function blog_card(array $p, bool $featured = false): string {
+    $url = '/blog?p=' . rawurlencode($p['slug']);
+    $img = $p['image'] !== '' ? '/' . $p['image'] : '/assets/img/photos/team-sm.webp';
+    return '<a href="' . h($url) . '" class="card card-img blog-card' . ($featured ? ' is-featured' : '') . '">'
+        . '<div class="proj-img"><img src="' . h($img) . '" alt="' . h($p['title']) . '" loading="lazy">'
+        . '<span class="blog-date"><b>' . date('d', $p['created']) . '</b>' . date('M Y', $p['created']) . '</span></div>'
+        . '<div class="card-body"><small class="blog-meta">' . ($featured ? '<span class="blog-tag">Latest</span>' : '') . reading_time($p['body']) . ' min read</small>'
+        . '<h3>' . h($p['title']) . '</h3><p>' . h(post_summary($p, $featured ? 260 : 150)) . '</p>'
+        . '<span class="more">Read article ' . icon('arrow') . '</span></div></a>';
+}
+
 function slugify($s)
 {
     $s = strtolower(trim(preg_replace('/[^A-Za-z0-9]+/', '-', $s), '-'));

@@ -1,4 +1,8 @@
-<?php require __DIR__ . '/includes/header.php'; ?>
+<?php
+require __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/includes/store.php';
+$latest = array_slice(array_values(array_filter(store('posts'), fn($p) => !empty($p['published']))), 0, 3);
+?>
 
 <section class="hero">
   <div class="bgphoto" aria-hidden="true"><?= photo('hero-cranes', 'Infrastructure construction site with tower cranes', '100vw', false) ?></div>
@@ -143,5 +147,17 @@
     </div>
   </div>
 </section>
+
+<?php if ($latest): ?>
+<section class="sec sec-alt">
+  <div class="wrap">
+    <div class="sec-head reveal" style="display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;max-width:none">
+      <div><p class="eyebrow">From the blog</p><h2 style="margin:0">Latest news &amp; insights</h2></div>
+      <a href="/blog" class="btn btn-sm">All Articles <?= icon('arrow') ?></a>
+    </div>
+    <div class="grid g3 stagger"><?php foreach ($latest as $p) echo blog_card($p); ?></div>
+  </div>
+</section>
+<?php endif; ?>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>
