@@ -27,7 +27,8 @@ function legacy_rows(?PDO $pdo, string $table): array {
 
 /** True once everything is copied. Throws (and is retried on the next admin visit) if the database cannot be read. */
 function import_legacy_entries(): bool {
-    $pdo = legacy_db();
+    // Old forms fell back to CSV whenever MySQL refused them, so a database we cannot reach holds nothing to move.
+    try { $pdo = legacy_db(); } catch (PDOException $e) { error_log('Legacy import: no database, CSV only: ' . $e->getMessage()); $pdo = null; }
     $msgs = $apps = [];
     foreach (legacy_rows($pdo, 'enquiries') as $r) {
         $msgs[] = ['name' => $r['name'], 'email' => $r['email'], 'phone' => $r['phone'],

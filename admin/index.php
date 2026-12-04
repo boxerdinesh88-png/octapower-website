@@ -36,8 +36,9 @@ if (empty($config['legacy_imported'])) {
     try {
         import_legacy_entries();
         $config = store('config', function ($c) { $c['legacy_imported'] = time(); return $c; });
-    } catch (Exception $ex) {
-        error_log('OctaPower legacy import (retried on next visit): ' . $ex->getMessage());
+    } catch (Throwable $ex) {
+        $legacyErr = $ex->getMessage(); // shown to signed-in admins on the dashboard
+        error_log('OctaPower legacy import (retried on next visit): ' . $legacyErr);
     }
 }
 $me = null;
@@ -620,6 +621,7 @@ function action_button($action, $id, $label, $class, $confirm = '', $extra = '')
     $peak = 1; foreach ($days as $c) $peak = max($peak, $c[0], $c[1]);
 ?>
             <?php $hr = (int)date('G'); $first = preg_split('/\s+/', trim($me['name'])); ?>
+            <?php if (!empty($legacyErr)): ?><div class="note note-err" role="status">Old website enquiries and applications could not be imported yet (retried on every visit): <?= h($legacyErr) ?></div><?php endif; ?>
             <section class="welcome">
                 <div>
                     <h2><?= $hr < 12 ? 'Good morning' : ($hr < 17 ? 'Good afternoon' : 'Good evening') ?>, <?= h($first[0]) ?></h2>
