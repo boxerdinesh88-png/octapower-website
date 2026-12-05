@@ -106,14 +106,7 @@ function send_employee_login(string $email, string $name, string $user, string $
     $list = fn($items) => '<ul style="margin:0;padding-left:22px">' . implode('', array_map(fn($i) => '<li style="margin:2px 0">' . $x($i) . '</li>', $items)) . '</ul>';
     $row =fn($label, $value) => '<tr><td style="padding:12px 16px;border-bottom:1px solid #eee;color:#5d646e;font-size:13px;width:110px">' . $label
         . '</td><td style="padding:12px 16px;border-bottom:1px solid #eee;font-size:16px;font-weight:700;color:#16181d;font-family:Consolas,Menlo,monospace">' . $value . '</td></tr>';
-    $html = '<!DOCTYPE html><html><body style="margin:0;background:#f3f4f6;font-family:Segoe UI,Roboto,Arial,sans-serif">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:24px 12px"><tr><td align="center">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:14px;overflow:hidden">'
-        . '<tr><td style="background:#16181d;padding:22px 28px"><img src="' . SITE_URL . '/assets/img/apple-touch-icon.png" width="36" height="36" alt="" style="vertical-align:middle;border-radius:8px">'
-        . ' <span style="vertical-align:middle;color:#fff;font-size:20px;font-weight:800;letter-spacing:.5px">OCTA<span style="color:#ff5a00">POWER</span></span></td></tr>'
-        . '<tr><td style="height:4px;background:linear-gradient(90deg,#ffc400,#ff7a00,#e3300b);background-color:#ff5a00"></td></tr>'
-        . '<tr><td style="padding:30px 28px 8px;color:#2e333b;font-size:15px;line-height:1.6">'
-        . '<h1 style="margin:0 0 12px;font-size:22px;color:#16181d">Welcome to ' . SITE_NAME . ', ' . $x($name) . '!</h1>'
+    $html = octa_mail_html('<h1 style="margin:0 0 12px;font-size:22px;color:#16181d">Welcome to ' . SITE_NAME . ', ' . $x($name) . '!</h1>'
         . '<p style="margin:0 0 20px">Your employee login is ready. Sign in to fill your <b>Personnel Information (master) form</b> and upload your documents.</p>'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eee;border-radius:10px;border-collapse:separate;overflow:hidden">'
         . $row('Website', '<a href="' . $url . '" style="color:#ff5a00;text-decoration:none">' . $x($url) . '</a>') . $row('Username', $x($user)) . $row('Password', $x($pass))
@@ -124,9 +117,32 @@ function send_employee_login(string $email, string $name, string $user, string $
         . ($extra ? '<p style="margin:14px 0 6px;color:#e3300b;font-weight:700">Also required from you:</p>' . $list($extra) : '')
         . ($note !== '' ? '<p style="margin:14px 0 0;padding:12px 14px;background:#fff6ee;border-left:4px solid #ff5a00;border-radius:6px"><b>Note from HR:</b> ' . $x($note) . '</p>' : '')
         . '<p style="text-align:center;margin:26px 0"><a href="' . $url . '" style="display:inline-block;background:#ff5a00;color:#fff;text-decoration:none;font-weight:700;padding:13px 30px;border-radius:999px">Sign in now</a></p>'
-        . '<p style="margin:0 0 8px;font-size:13px;color:#5d646e">Keep this password private. If you lose it, ask HR for a new one. Your details and documents are encrypted and visible only to ' . SITE_NAME . ' HR.</p>'
+        . '<p style="margin:0 0 8px;font-size:13px;color:#5d646e">Keep this password private. If you lose it, ask HR for a new one. Your details and documents are encrypted and visible only to ' . SITE_NAME . ' HR.</p>');
+    return send_mail($email, 'Your ' . SITE_NAME . ' employee login', employee_login_text($name, $user, $pass, $todo), EMAIL, $html);
+}
+
+/** The OctaPower email frame (logo bar, colour strip, HR footer) around $inner. */
+function octa_mail_html(string $inner): string {
+    return '<!DOCTYPE html><html><body style="margin:0;background:#f3f4f6;font-family:Segoe UI,Roboto,Arial,sans-serif">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:24px 12px"><tr><td align="center">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:14px;overflow:hidden">'
+        . '<tr><td style="background:#16181d;padding:22px 28px"><img src="' . SITE_URL . '/assets/img/apple-touch-icon.png" width="36" height="36" alt="" style="vertical-align:middle;border-radius:8px">'
+        . ' <span style="vertical-align:middle;color:#fff;font-size:20px;font-weight:800;letter-spacing:.5px">OCTA<span style="color:#ff5a00">POWER</span></span></td></tr>'
+        . '<tr><td style="height:4px;background:linear-gradient(90deg,#ffc400,#ff7a00,#e3300b);background-color:#ff5a00"></td></tr>'
+        . '<tr><td style="padding:30px 28px 8px;color:#2e333b;font-size:15px;line-height:1.6">' . $inner
         . '</td></tr><tr><td style="padding:18px 28px 26px;border-top:1px solid #eee;font-size:12.5px;color:#5d646e">HR Team, ' . SITE_NAME . ' · '
         . '<a href="tel:' . preg_replace('/\s+/', '', PHONE) . '" style="color:#5d646e">' . PHONE . '</a> · <a href="mailto:' . EMAIL . '" style="color:#5d646e">' . EMAIL . '</a></td></tr>'
         . '</table></td></tr></table></body></html>';
-    return send_mail($email, 'Your ' . SITE_NAME . ' employee login', employee_login_text($name, $user, $pass, $todo), EMAIL, $html);
+}
+
+function send_birthday_wish(string $email, string $name): bool {
+    $first = explode(' ', trim($name))[0];
+    $html = octa_mail_html('<p style="text-align:center;font-size:54px;line-height:1;margin:6px 0 14px">&#127874;</p>'
+        . '<h1 style="margin:0 0 14px;font-size:26px;color:#16181d;text-align:center">Happy Birthday, <span style="color:#ff5a00">' . htmlspecialchars($first, ENT_QUOTES, 'UTF-8') . '</span>!</h1>'
+        . '<p style="margin:0 0 14px;text-align:center">Wishing you a wonderful year ahead, full of good health, happiness and success.</p>'
+        . '<p style="margin:0 0 22px;text-align:center">Thank you for everything you bring to the team. Enjoy your special day!</p>'
+        . '<p style="margin:0 0 18px;text-align:center;font-weight:700;color:#16181d">Warm wishes,<br>Team ' . SITE_NAME . '</p>');
+    $text = "Dear $first,\n\nHappy Birthday! Wishing you a wonderful year ahead, full of good health, happiness and success.\n"
+        . "Thank you for everything you bring to the team. Enjoy your special day!\n\nWarm wishes,\nTeam " . SITE_NAME;
+    return send_mail($email, "Happy Birthday, $first! 🎂", $text, EMAIL, $html);
 }

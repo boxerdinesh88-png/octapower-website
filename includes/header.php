@@ -6,6 +6,13 @@ $path  = current_path();
 $canon = $canon ?? SITE_URL . ($path === '/' ? '/' : $path);
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
+// Free hosting has no cron: the first page view of each day sends the birthday wishes, after the page is delivered.
+if (strpos((string)@file_get_contents(dirname(__DIR__) . '/data/birthdays.json'), date('Y-m-d')) === false) {
+    register_shutdown_function(function () {
+        if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+        try { require_once __DIR__ . '/employees.php'; emp_birthday_wishes(); } catch (Throwable $e) { error_log('Birthday wishes: ' . $e->getMessage()); }
+    });
+}
 ?><!DOCTYPE html>
 <html lang="en">
 <head>

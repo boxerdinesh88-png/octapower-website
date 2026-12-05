@@ -288,6 +288,26 @@ function emp_form($e) { return !empty($e['form']) ? json_decode(emp_decrypt(base
 
 function emp_pack_form($form) { return base64_encode(emp_encrypt(json_encode($form))); }
 
+/** Once a day (first website visit): email a birthday wish to every active employee born today, using the DOB and email from their form. */
+function emp_birthday_wishes()
+{
+    $today = date('Y-m-d');
+    $run = false;
+    // the day is marked before sending, so two visits at once never send twice
+    store('birthdays', function ($d) use ($today, &$run) { if (isset($d['day']) && $d['day'] === $today) return $d; $run = true; return array('day' => $today); });
+    if (!$run) return 0;
+    if (!function_exists('send_birthday_wish')) require_once __DIR__ . '/mailer.php';
+    $sent = 0;
+    foreach (emp_all() as $e) {
+        if (empty($e['active']) || empty($e['form'])) continue;
+        try { $f = emp_form($e); } catch (Exception $x) { continue; }
+        if (empty($f['email']) || empty($f['dob']) || !preg_match('/^\d{4}-(\d{2}-\d{2})$/', $f['dob'], $m)) continue;
+        $day = ($m[1] === '02-29' && !date('L')) ? '02-28' : $m[1]; // 29 Feb birthdays are wished on 28 Feb in other years
+        if ($day === date('m-d') && send_birthday_wish($f['email'], emp_name($e, $f))) $sent++;
+    }
+    return $sent;
+}
+
 /** Name shown everywhere: the name from the form, else the one HR typed when creating the login. */
 function emp_name($e, $form = null)
 {
